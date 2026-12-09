@@ -50,6 +50,7 @@ employees, manage project allocations and reviews, track role/salary history
 ├── docs/                  ER diagram, dimensional model, data dictionary
 ├── scripts/               command-line entry points (generate, load, run SQL/ETL)
 ├── sql/
+│   ├── 00_setup_database.sql   creates the 3 schemas + app user
 │   ├── staging/           staging schema DDL
 │   ├── oltp/              OLTP DDL + staging → OLTP load
 │   └── olap/              warehouse DDL, stored procedures, analytics queries
@@ -118,7 +119,44 @@ How the synthesizer works (`src/greenfield/synthesis`):
    hire and exit dates.
 5. `NoiseInjector` adds duplicates, blanks and messy text to the employee file only.
 
-### 4. Run the tests
+### 4. Create the databases (MySQL Workbench)
+
+Open each file in MySQL Workbench and run it (lightning icon), in this order:
+
+| Order | Script | Run as | Creates |
+|---|---|---|---|
+| 1 | `sql/00_setup_database.sql` | root | schemas `gf_staging`, `gf_oltp`, `gf_dw` and user `greenfield_app` |
+| 2 | `sql/staging/01_create_staging.sql` | root or greenfield_app | 5 staging tables |
+| 3 | `sql/oltp/02_create_oltp.sql` | root or greenfield_app | 7 normalized tables with PK/FK/CHECK rules |
+| 4 | `sql/olap/03_create_dw.sql` | root or greenfield_app | star schema: 1 fact + 4 dimensions |
+
+Before running `00`, replace `change_me` with the team password (shared
+privately, never committed) and put the same value in your `.env`:
+
+```
+DB_USER=greenfield_app
+DB_PASSWORD=<team password>
+```
+
+Scripts 01–03 drop and recreate their tables, so re-running them wipes the
+data in that schema.
+
+**Database layers**
+
+- **Staging** (`gf_staging`): `stg_employees`, `stg_employee_history`,
+  `stg_projects`, `stg_project_assignments`, `stg_performance_reviews`. Same
+  columns as the CSVs, no constraints, so the raw data lands unchanged.
+- **OLTP** (`gf_oltp`): `departments`, `job_roles`, `employees`,
+  `employee_role_history`, `projects`, `project_assignments`,
+  `performance_reviews`. Primary and foreign keys on every table, plus CHECK
+  rules for job level (1–5), rating (1–5) and allocation (1–100%). A role
+  belongs to one department, so an employee's department comes from their role.
+- **Data warehouse** (`gf_dw`): `fact_performance_reviews` (one row per
+  review) with `dim_employee`, `dim_department`, `dim_project` and `dim_date`.
+  Every dimension has its own surrogate key. `dim_employee` is SCD Type 2:
+  `start_date`, `end_date` (9999-12-31 for the open row) and `is_current` (1/0).
+
+### 5. Run the tests
 
 ```powershell
 python -m pytest
@@ -155,7 +193,7 @@ git push -u origin feature/<name>
 |---|---|---|
 | 0 | `chore/project-setup` | ✅ |
 | 1 | `feature/data-synthesizer` | ✅ |
-| 2 | `feature/database-design` | planned |
+| 2 | `feature/database-design` | ✅ |
 | 3 | `feature/staging-load` | planned |
 | 4 | `feature/etl-pipeline` | planned |
 | 5 | `feature/db-manager` | planned |
@@ -164,7 +202,6 @@ git push -u origin feature/<name>
 | 8 | `feature/streamlit-dashboard` | planned |
 | 9 | `feature/cloud-deployment` | planned |
 | 10 | `docs/final-documentation` | planned |
-
 
 ## Dataset
 
