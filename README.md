@@ -92,8 +92,31 @@ python scripts/generate_dataset.py
 ```
 
 This reads `data/raw/WA_Fn-UseC_-HR-Employee-Attrition.csv` and writes the
-scaled dataset into `data/processed/`. Run `python scripts/generate_dataset.py --help`
-for options (row count, seed, output folder).
+scaled dataset into `data/processed/` in about 30 seconds:
+
+| File | Rows (default seed) | Notes |
+|---|---|---|
+| `employees.csv` | ~101,000 | 100k employees + ~1% duplicate/dirty rows for the cleaning step |
+| `employee_history.csv` | ~132,000 | SCD2 versions: every hire + transfers, promotions, salary revisions for 20% of staff |
+| `projects.csv` | 500 | |
+| `project_assignments.csv` | ~90,000 | allocation per employee never exceeds 100% |
+| `performance_reviews.csv` | ~210,000 | mid-year / year-end reviews, 2021–2025 |
+
+Run `python scripts/generate_dataset.py --help` for options (row count, seed,
+output folder). The same seed always gives the same data.
+
+How the synthesizer works (`src/greenfield/synthesis`):
+
+1. `BaseDatasetLoader` reads the IBM file and converts column names to snake_case.
+2. `VolumeScaler` resamples the 1,470 real profiles up to 100k, nudges numeric
+   values, re-draws some categories and adds Faker names, emails, cities and
+   hire/exit dates.
+3. `HistoryBuilder` picks ~20% of employees with 2+ years of tenure and walks
+   backwards from their current job, undoing 1–3 changes. The latest version
+   therefore always matches the employees file.
+4. `ActivityBuilder` creates projects, assignments and reviews that respect
+   hire and exit dates.
+5. `NoiseInjector` adds duplicates, blanks and messy text to the employee file only.
 
 ### 4. Run the tests
 
@@ -131,7 +154,7 @@ git push -u origin feature/<name>
 | # | Branch | Status |
 |---|---|---|
 | 0 | `chore/project-setup` | ✅ |
-| 1 | `feature/data-synthesizer` | in progress |
+| 1 | `feature/data-synthesizer` | ✅ |
 | 2 | `feature/database-design` | planned |
 | 3 | `feature/staging-load` | planned |
 | 4 | `feature/etl-pipeline` | planned |
