@@ -156,10 +156,41 @@ data in that schema.
   Every dimension has its own surrogate key. `dim_employee` is SCD Type 2:
   `start_date`, `end_date` (9999-12-31 for the open row) and `is_current` (1/0).
 
-### 5. Run the tests
+### 5. Load the CSVs into staging
+
+```powershell
+python scripts/load_staging.py
+```
+
+Reads the 5 files in `data/processed/` and copies them into the `stg_*`
+tables exactly as they are: duplicates, blanks and messy spellings included.
+Each table is emptied first, so it is safe to run again. At the end it prints
+the CSV row count next to the table row count for every table. The full
+534k-row load takes about 25 seconds on a laptop.
+
+```
+table                         csv rows  table rows  check
+stg_employees                  101,000     101,000  OK
+stg_employee_history           132,452     132,452  OK
+stg_projects                       500         500  OK
+stg_project_assignments         90,350      90,350  OK
+stg_performance_reviews        210,084     210,084  OK
+```
+
+Use `--only projects.csv` to reload a single file. If it says "Cannot connect",
+check that MySQL is running and that `DB_USER` / `DB_PASSWORD` in `.env` are right.
+
+### 6. Run the tests
 
 ```powershell
 python -m pytest
+```
+
+Tests that write to MySQL are skipped by default because they empty the
+staging tables. To run them as well:
+
+```powershell
+$env:GF_RUN_DB_TESTS = "1"; python -m pytest
 ```
 
 Later steps (loading staging, running the ETL, starting the app) are added to
@@ -194,7 +225,7 @@ git push -u origin feature/<name>
 | 0 | `chore/project-setup` | ✅ |
 | 1 | `feature/data-synthesizer` | ✅ |
 | 2 | `feature/database-design` | ✅ |
-| 3 | `feature/staging-load` | planned |
+| 3 | `feature/staging-load` | ✅ |
 | 4 | `feature/etl-pipeline` | planned |
 | 5 | `feature/db-manager` | planned |
 | 6 | `feature/entities-and-managers` | planned |
