@@ -61,6 +61,7 @@ employees, manage project allocations and reviews, track role/salary history
 │   ├── managers/          data access layer (CRUD + analytics)
 │   ├── synthesis/         dataset scaling and SCD2 history generation
 │   ├── ingestion/         loaders into the staging schema
+│   ├── etl/               SQL script runner + ETL pipeline (calls the procedures)
 │   └── utils/             logging and small helpers
 └── tests/                 unit and integration tests
 ```
@@ -180,21 +181,73 @@ stg_performance_reviews        210,084     210,084  OK
 Use `--only projects.csv` to reload a single file. If it says "Cannot connect",
 check that MySQL is running and that `DB_USER` / `DB_PASSWORD` in `.env` are right.
 
-### 6. Run the tests
+### 6. Run the ETL (staging → OLTP → warehouse)
+
+All transformations run as stored procedures inside MySQL. Install them once
+(and again whenever a file in 04–10 changes):
+
+```powershell
+python scripts/run_sql.py --install
+```
+
+Then run the pipeline:
+
+```powershell
+python scripts/run_etl.py
+```
+
+It runs these steps and prints a summary for each:
+
+1. `gf_oltp.sp_load_oltp_from_staging()`: cleans staging into the 7 OLTP
+   tables (about 30 s). Full refresh, so ids start again from 1.
+2. `gf_dw.sp_reset_warehouse()`: empties the warehouse, because the old rows
+   point at the previous OLTP ids. The SCD2 history is rebuilt from
+   `gf_oltp.employee_role_history`, so nothing is lost.
+3. `gf_dw.sp_run_warehouse_etl()`: loads `dim_date`, `dim_department`,
+   `dim_project`, `dim_employee` (SCD2) and `fact_performance_reviews`
+   (in batches, one review year at a time). Only new or changed rows are
+   written, so it can run any time.
+4. `gf_dw.sp_validate_warehouse()`: 11 data quality checks, all must be 0.
+
+Use `--skip-oltp` to refresh only the warehouse incrementally (steps 3–4),
+or `--check-only` for just the checks. Everything can also be run in MySQL
+Workbench: execute files 04–10 once, then the same `CALL`s in the order above.
+
+| Script | Creates | SQL techniques |
+|---|---|---|
+| `sql/oltp/04_sp_load_oltp_from_staging.sql` | `sp_load_oltp_from_staging` | CTEs, `ROW_NUMBER` (dedupe, pick spelling), `LAG` (drop no-op history rows), `LEAD` (rebuild end dates), transaction + rollback handler |
+| `sql/olap/05_sp_load_dim_date.sql` | `sp_load_dim_date(from, to)` | recursive CTE |
+| `sql/olap/06_sp_load_dimensions.sql` | `sp_load_dim_department`, `sp_load_dim_project`, `sp_load_dim_employee(id)` | upserts, SCD Type 2 (expire + insert), `LEAD` |
+| `sql/olap/07_sp_load_fact_reviews.sql` | `sp_load_fact_performance_reviews` | batch loop per review year, point-in-time join to the SCD2 version, `ROW_NUMBER` |
+| `sql/olap/08_sp_run_warehouse_etl.sql` | `sp_run_warehouse_etl`, `sp_reset_warehouse` | calls the loaders in FK order |
+| `sql/olap/09_sp_validate_warehouse.sql` | `sp_validate_warehouse` | `LEAD` gap/overlap check, reconciliation |
+| `sql/olap/10_analytics_views.sql` | 7 reporting views | `LAG` (YoY), `DENSE_RANK`, `RANK`, `NTILE`, `ROW_NUMBER` |
+
+**How SCD Type 2 works here.** Each row in `gf_oltp.employee_role_history`
+is one job version. When an employee changes department, role, level or
+income, their open history row is closed and a new one is opened.
+`sp_load_dim_employee(id)` then closes the matching `dim_employee` row
+(`end_date` = day before the change, `is_current` = 0) and inserts a new row
+with a **new `employee_key`** (`is_current` = 1, `end_date` = 9999-12-31).
+Facts keep pointing at the version that was valid on the review date, so
+old reviews stay with the old department.
+
+### 7. Run the tests
 
 ```powershell
 python -m pytest
 ```
 
 Tests that write to MySQL are skipped by default because they empty the
-staging tables. To run them as well:
+staging, OLTP and warehouse tables. To run them as well (then reload your data
+with `load_staging.py` + `run_etl.py`):
 
 ```powershell
 $env:GF_RUN_DB_TESTS = "1"; python -m pytest
 ```
 
-Later steps (loading staging, running the ETL, starting the app) are added to
-this README as each feature branch is merged.
+Later steps (the app and the dashboard) are added to this README as each
+feature branch is merged.
 
 ## Git workflow
 
@@ -226,7 +279,7 @@ git push -u origin feature/<name>
 | 1 | `feature/data-synthesizer` | ✅ |
 | 2 | `feature/database-design` | ✅ |
 | 3 | `feature/staging-load` | ✅ |
-| 4 | `feature/etl-pipeline` | planned |
+| 4 | `feature/oltp-load`, `feature/warehouse-etl`, `feature/analytics-views`, `feature/etl-runner` | ✅ |
 | 5 | `feature/db-manager` | planned |
 | 6 | `feature/entities-and-managers` | planned |
 | 7 | `feature/streamlit-data-entry` | planned |
