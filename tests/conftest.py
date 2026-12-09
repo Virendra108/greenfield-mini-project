@@ -1,1 +1,1 @@
-"""Shared pytest fixtures will be defined here."""
+"""Shared pytest fixtures. src/ is put on the path by pytest.ini."""

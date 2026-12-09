@@ -33,13 +33,18 @@ Thumbs.db
 *.tmp
 *.swp
 
-# Data files: keep directory placeholders, not generated/source datasets
+# Data files: generated outputs stay local, only the small IBM source file is tracked
 data/raw/*
 data/interim/*
 data/processed/*
 !data/raw/.gitkeep
+!data/raw/WA_Fn-UseC_-HR-Employee-Attrition.csv
 !data/interim/.gitkeep
 !data/processed/.gitkeep
+
+# Streamlit secrets and SSL certificates (cloud DB)
+.streamlit/secrets.toml
+*.pem
 
 # Local database exports / backups
 *.sql.gz
