@@ -305,6 +305,20 @@ It opens at http://localhost:8501 and uses the same `.env` (or
 `.streamlit/secrets.toml`) as the scripts. If MySQL cannot be reached the app
 says so and stops. Pages only call the manager classes; no SQL lives in `app/`.
 
+**Dashboards** (read from the warehouse `gf_dw`, cached for 10 minutes; any save
+in the app clears the cache)
+
+| Page | What it shows |
+|---|---|
+| Executive overview | KPI tiles (headcount, attrition, rating and high-performer share vs last year, projects needing attention), rating and high-performer trends, attrition by department and income band, project health |
+| Workforce insights | attrition risk per department (share or headcount) with the list of at-risk employees and CSV export; hiring cohorts: retention and hires per hiring year |
+| Department analysis | scorecard for a chosen year with five ranks and an overall rank; any metric per department over the years |
+| Projects & employees | workload (allocation bands per department, busiest projects), top performers, job changes per year from the SCD2 history, transfer flows, salary trends by department or role, and one employee's versions and review timeline |
+| Review explorer | one row of filters (department, years, review cycle, job role, project, rating, high performers only), group by any of them, totals, chart, table and CSV of the matching reviews |
+
+Every chart has a "Show data table" under it. Departments keep the same color on
+every page, and red/amber/green is only used for risk and project health.
+
 **Data entry** (writes to `gf_oltp` and refreshes `gf_dw` straight away)
 
 | Page | What you can do |
@@ -351,7 +365,7 @@ git push -u origin feature/<name>
 | 5 | `feature/db-manager` | ✅ |
 | 6 | `feature/entities`, `feature/managers` | ✅ |
 | 7 | `feature/insights-queries`, `feature/streamlit-data-entry` | ✅ |
-| 8 | `feature/streamlit-dashboard` | planned |
+| 8 | `feature/streamlit-dashboard` | ✅ |
 | 9 | `feature/cloud-deployment` | planned |
 | 10 | `docs/final-documentation` | planned |
 
