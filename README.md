@@ -241,7 +241,7 @@ The Streamlit app never writes SQL itself. It goes through three layers in
 |---|---|---|
 | `database/` | `DatabaseManager` | **Singleton** with one pool of **4** connections (`max_overflow=0`). `transaction()` commits on success and rolls back on any error. All values are bound as `:name` parameters (no SQL injection). MySQL errors become `DatabaseError` / `IntegrityViolation` / `DatabaseConnectionError`. |
 | `models/` | `Employee`, `Project`, `PerformanceReview` | Dataclass entities with `validate()` / `check()` (the same rules as the CHECK constraints, with readable messages) and calculated fields: `full_name`, `is_active`, `tenure_years()`, `high_performer` (rating ≥ 4 and score ≥ 75), `duration_days`. |
-| `managers/` | `EmployeeManager`, `ProjectManager`, `ReviewManager`, `AnalyticsManager` | CRUD on OLTP plus the warehouse refresh that keeps `gf_dw` in step, and analytics queries that return DataFrames. User-facing problems come out as `ValidationError`, `NotFoundError` or `BusinessRuleError`. |
+| `managers/` | `EmployeeManager`, `ProjectManager`, `ReviewManager`, `AnalyticsManager`, `InsightsManager` | CRUD on OLTP plus the warehouse refresh that keeps `gf_dw` in step, and analytics queries that return DataFrames. `InsightsManager` holds the dashboard queries (department scorecard, hiring cohorts, project health, workload, career moves) and the filterable review explorer (`ReviewFilter`). User-facing problems come out as `ValidationError`, `NotFoundError` or `BusinessRuleError`. |
 
 ```python
 from greenfield.managers import EmployeeManager, AnalyticsManager
@@ -288,7 +288,7 @@ python -m pytest
 
 Tests that use MySQL are skipped by default. The ETL tests empty the
 staging, OLTP and warehouse tables, while the manager tests only add and remove
-their own test rows. To run them as well (then reload your data with
+their own test rows. The insights tests only read. To run them as well (then reload your data with
 `load_staging.py` + `run_etl.py`):
 
 ```powershell
