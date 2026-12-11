@@ -10,7 +10,7 @@ cryptography>=42.0
 python-dotenv>=1.0,<2.0
 
 # Web app and charts
-streamlit>=1.36,<2.0
+streamlit>=1.50,<2.0
 plotly>=5.22,<7.0
 
 # Testing
