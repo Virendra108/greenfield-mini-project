@@ -4,6 +4,11 @@
 -- Only reviews that are not in the fact table yet are inserted (matched on
 -- review_id), so it can run after every new review without duplicates.
 --
+-- The reviews still missing from the fact table are found once, up front,
+-- and kept in a temporary table. That anti-join is the expensive part
+-- (210k reviews), so it must not be repeated for every batch: the app calls
+-- this procedure after each saved review and needs it to be quick.
+--
 -- The rows are loaded in batches, one review year at a time. Each batch is
 -- its own INSERT (and commit), which keeps transactions and lock time small
 -- and shows progress per year. If a batch fails, the years before it stay
@@ -30,6 +35,7 @@ BEGIN
     DECLARE v_batch_rows INT;
     DECLARE v_batches    INT DEFAULT 0;
     DECLARE v_added      INT DEFAULT 0;
+    DECLARE v_pending    INT DEFAULT 0;
 
     -- one row per batch, returned at the end as a small progress report
     DROP TEMPORARY TABLE IF EXISTS tmp_fact_batches;
@@ -39,11 +45,25 @@ BEGIN
         reviews_added INT NOT NULL
     );
 
-    -- which years still have reviews to load? (both NULL if nothing is new)
-    SELECT MIN(YEAR(r.review_date)), MAX(YEAR(r.review_date))
-      INTO v_year, v_last_year
+    -- reviews not in the fact table yet. LEFT JOIN ... IS NULL is used instead
+    -- of NOT EXISTS: MySQL turns NOT EXISTS here into a copy of all fact
+    -- review_ids first, which is several times slower.
+    DROP TEMPORARY TABLE IF EXISTS tmp_pending_reviews;
+    CREATE TEMPORARY TABLE tmp_pending_reviews (
+        review_id    INT NOT NULL PRIMARY KEY,
+        review_year  INT NOT NULL,
+        KEY ix_pending_year (review_year)
+    );
+    INSERT INTO tmp_pending_reviews (review_id, review_year)
+    SELECT r.review_id, YEAR(r.review_date)
     FROM gf_oltp.performance_reviews r
-    WHERE NOT EXISTS (SELECT 1 FROM fact_performance_reviews f WHERE f.review_id = r.review_id);
+    LEFT JOIN fact_performance_reviews f ON f.review_id = r.review_id
+    WHERE f.review_id IS NULL;
+
+    -- which years have something to load? (both NULL if nothing is new)
+    SELECT MIN(review_year), MAX(review_year), COUNT(*)
+      INTO v_year, v_last_year, v_pending
+    FROM tmp_pending_reviews;
 
     WHILE v_year <= v_last_year DO
         INSERT INTO fact_performance_reviews (
@@ -53,10 +73,9 @@ BEGIN
         )
         WITH new_reviews AS (
             SELECT r.*
-            FROM gf_oltp.performance_reviews r
-            WHERE r.review_date >= MAKEDATE(v_year, 1)
-              AND r.review_date <  MAKEDATE(v_year + 1, 1)
-              AND NOT EXISTS (SELECT 1 FROM fact_performance_reviews f WHERE f.review_id = r.review_id)
+            FROM tmp_pending_reviews p
+            JOIN gf_oltp.performance_reviews r ON r.review_id = p.review_id
+            WHERE p.review_year = v_year
         ),
         version_at_review AS (
             SELECT n.review_id, n.project_id, n.review_date, n.review_cycle, n.performance_rating,
@@ -97,13 +116,12 @@ BEGIN
 
     -- anything left over means a missing dimension row (date outside dim_date,
     -- employee not loaded yet, ...) and is worth looking into
-    SELECT v_batches AS batches,
-           v_added   AS reviews_added,
-           (SELECT COUNT(*) FROM gf_oltp.performance_reviews r
-             WHERE NOT EXISTS (SELECT 1 FROM fact_performance_reviews f
-                                WHERE f.review_id = r.review_id))   AS reviews_not_loaded;
+    SELECT v_batches           AS batches,
+           v_added             AS reviews_added,
+           v_pending - v_added AS reviews_not_loaded;
 
     DROP TEMPORARY TABLE IF EXISTS tmp_fact_batches;
+    DROP TEMPORARY TABLE IF EXISTS tmp_pending_reviews;
 END$$
 
 DELIMITER ;
