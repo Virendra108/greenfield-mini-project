@@ -56,8 +56,8 @@ employees, manage project allocations and reviews, track role/salary history
 │   └── olap/              warehouse DDL, stored procedures, analytics queries
 ├── src/greenfield/
 │   ├── config/            settings (.env / st.secrets)
-│   ├── database/          DatabaseConnection singleton
-│   ├── models/            Employee, Project, Review entities
+│   ├── database/          DatabaseManager singleton (pool of 4, transactions)
+│   ├── models/            Employee, Project, PerformanceReview entities + validation
 │   ├── managers/          data access layer (CRUD + analytics)
 │   ├── synthesis/         dataset scaling and SCD2 history generation
 │   ├── ingestion/         loaders into the staging schema
@@ -232,22 +232,71 @@ with a **new `employee_key`** (`is_current` = 1, `end_date` = 9999-12-31).
 Facts keep pointing at the version that was valid on the review date, so
 old reviews stay with the old department.
 
-### 7. Run the tests
+### 7. Use the Python application layer
+
+The Streamlit app never writes SQL itself. It goes through three layers in
+`src/greenfield/`:
+
+| Layer | Class | What it does |
+|---|---|---|
+| `database/` | `DatabaseManager` | **Singleton** with one pool of **4** connections (`max_overflow=0`). `transaction()` commits on success and rolls back on any error. All values are bound as `:name` parameters (no SQL injection). MySQL errors become `DatabaseError` / `IntegrityViolation` / `DatabaseConnectionError`. |
+| `models/` | `Employee`, `Project`, `PerformanceReview` | Dataclass entities with `validate()` / `check()` (the same rules as the CHECK constraints, with readable messages) and calculated fields: `full_name`, `is_active`, `tenure_years()`, `high_performer` (rating ≥ 4 and score ≥ 75), `duration_days`. |
+| `managers/` | `EmployeeManager`, `ProjectManager`, `ReviewManager`, `AnalyticsManager` | CRUD on OLTP plus the warehouse refresh that keeps `gf_dw` in step, and analytics queries that return DataFrames. User-facing problems come out as `ValidationError`, `NotFoundError` or `BusinessRuleError`. |
+
+```python
+from greenfield.managers import EmployeeManager, AnalyticsManager
+
+employees = EmployeeManager()                       # uses the shared DatabaseManager
+person = employees.get(100001)
+print(person.full_name, person.department_name, person.is_active)
+
+# transfer to another department: new SCD2 version in dim_employee
+employees.change_job(100001, effective_date="2026-06-01", job_role_id=8)
+print(employees.warehouse_versions(100001))
+
+AnalyticsManager().top_performers(department="Sales", top_n=5)
+```
+
+Business rules the managers enforce:
+
+- **Job changes** (`change_job`) close the open history row and open a new one in
+  one transaction, then refresh that employee's `dim_employee` rows. The reason
+  (`department_transfer` / `promotion` / `salary_revision`) is worked out
+  automatically. For a back-dated change, the facts from that date on are
+  re-linked to the new version.
+- **Profile edits** (`update_profile`) are Type 1: they overwrite name, email,
+  etc. on every version.
+- **Allocation** never goes over 100% for overlapping project assignments. The
+  employee row is locked (`SELECT ... FOR UPDATE`) while checking.
+- **Delete** is only for rows entered by mistake. Employees with reviews or
+  assignments are deactivated instead (`deactivate` also ends their open
+  assignments).
+- **Review edits** rebuild that review's fact row.
+
+Demo from the command line (read-only, or with `--scd2-demo`, which hires,
+transfers and then removes a demo employee):
+
+```powershell
+python scripts/demo_managers.py --scd2-demo
+```
+
+### 8. Run the tests
 
 ```powershell
 python -m pytest
 ```
 
-Tests that write to MySQL are skipped by default because they empty the
-staging, OLTP and warehouse tables. To run them as well (then reload your data
-with `load_staging.py` + `run_etl.py`):
+Tests that use MySQL are skipped by default. The ETL tests empty the
+staging, OLTP and warehouse tables, while the manager tests only add and remove
+their own test rows. To run them as well (then reload your data with
+`load_staging.py` + `run_etl.py`):
 
 ```powershell
 $env:GF_RUN_DB_TESTS = "1"; python -m pytest
 ```
 
-Later steps (the app and the dashboard) are added to this README as each
-feature branch is merged.
+Later steps (the Streamlit app and the dashboard) are added to this README as
+each feature branch is merged.
 
 ## Git workflow
 
@@ -280,8 +329,8 @@ git push -u origin feature/<name>
 | 2 | `feature/database-design` | ✅ |
 | 3 | `feature/staging-load` | ✅ |
 | 4 | `feature/oltp-load`, `feature/warehouse-etl`, `feature/analytics-views`, `feature/etl-runner` | ✅ |
-| 5 | `feature/db-manager` | planned |
-| 6 | `feature/entities-and-managers` | planned |
+| 5 | `feature/db-manager` | ✅ |
+| 6 | `feature/entities`, `feature/managers` | ✅ |
 | 7 | `feature/streamlit-data-entry` | planned |
 | 8 | `feature/streamlit-dashboard` | planned |
 | 9 | `feature/cloud-deployment` | planned |
