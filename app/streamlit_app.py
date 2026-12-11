@@ -25,8 +25,17 @@ st.set_page_config(page_title="Greenfield HR Analytics", page_icon=":material/gr
 require_database()
 
 pages = {
+    "Dashboards": [
+        st.Page("pages/executive_overview.py", title="Executive overview",
+                icon=":material/insights:", default=True),
+        st.Page("pages/workforce_insights.py", title="Workforce insights", icon=":material/groups:"),
+        st.Page("pages/department_analysis.py", title="Department analysis", icon=":material/apartment:"),
+        st.Page("pages/project_employee_analytics.py", title="Projects & employees",
+                icon=":material/work_history:"),
+        st.Page("pages/review_explorer.py", title="Review explorer", icon=":material/filter_alt:"),
+    ],
     "Data entry": [
-        st.Page("pages/employees.py", title="Employees", icon=":material/badge:", default=True),
+        st.Page("pages/employees.py", title="Employees", icon=":material/badge:"),
         st.Page("pages/projects.py", title="Projects", icon=":material/folder_open:"),
         st.Page("pages/reviews.py", title="Reviews", icon=":material/rate_review:"),
     ],
