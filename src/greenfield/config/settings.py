@@ -1,6 +1,16 @@
-"""Database connection settings, read from the .env file in the project root."""
+"""Database connection settings.
 
+Where each DB_* value comes from, first match wins:
+  1. a real environment variable
+  2. Streamlit secrets (.streamlit/secrets.toml locally, or the Secrets box
+     on Streamlit Community Cloud) - only when running inside Streamlit
+  3. the .env file in the project root
+"""
+
+import hashlib
 import os
+import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote_plus
@@ -8,6 +18,29 @@ from urllib.parse import quote_plus
 from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _streamlit_secrets() -> dict[str, str]:
+    """Top-level values of st.secrets, or {} outside Streamlit / without a secrets file."""
+    if "streamlit" not in sys.modules:
+        return {}
+    import streamlit as st
+
+    try:
+        return {key: str(value) for key, value in st.secrets.items() if not hasattr(value, "items")}
+    except FileNotFoundError:
+        # no secrets.toml: fine, .env is used instead
+        return {}
+
+
+def _ca_file_from_text(pem: str) -> str:
+    """Hosted MySQL (Aiven) gives a CA certificate file. On Streamlit Cloud there is
+    no file to upload, so its text goes into the secrets and is written out here."""
+    pem = pem.strip() + "\n"
+    path = Path(tempfile.gettempdir()) / f"greenfield_ca_{hashlib.sha256(pem.encode()).hexdigest()[:12]}.pem"
+    if not path.exists():
+        path.write_text(pem, encoding="ascii")
+    return str(path)
 
 
 @dataclass(frozen=True)
@@ -30,13 +63,20 @@ class DatabaseSettings:
 
     @classmethod
     def from_env(cls, env_file: Path | None = None) -> "DatabaseSettings":
-        # real environment variables win over the .env file
+        # environment variables win, then Streamlit secrets, then the .env file
+        for key, value in _streamlit_secrets().items():
+            os.environ.setdefault(key, value)
         load_dotenv(env_file or PROJECT_ROOT / ".env", override=False)
+
+        ssl_ca = os.getenv("DB_SSL_CA", "")
+        if not ssl_ca and os.getenv("DB_SSL_CA_PEM", "").strip():
+            ssl_ca = _ca_file_from_text(os.environ["DB_SSL_CA_PEM"])
 
         missing = [name for name in ("DB_USER", "DB_PASSWORD") if not os.getenv(name)]
         if missing:
             raise RuntimeError(
-                f"Missing {', '.join(missing)}. Copy .env.example to .env and fill in your MySQL login."
+                f"Missing {', '.join(missing)}. Copy .env.example to .env (or, for Streamlit, "
+                ".streamlit/secrets.toml.example to secrets.toml) and fill in your MySQL login."
             )
 
         return cls(
@@ -48,7 +88,7 @@ class DatabaseSettings:
             oltp_schema=os.getenv("DB_OLTP_SCHEMA", "gf_oltp"),
             dw_schema=os.getenv("DB_DW_SCHEMA", "gf_dw"),
             use_ssl=os.getenv("DB_SSL", "false").strip().lower() in ("1", "true", "yes"),
-            ssl_ca=os.getenv("DB_SSL_CA", ""),
+            ssl_ca=ssl_ca,
         )
 
     def url_for(self, schema: str) -> str:
