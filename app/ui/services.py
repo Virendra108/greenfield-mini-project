@@ -18,7 +18,7 @@ import streamlit as st  # noqa: E402
 
 from greenfield.database import DatabaseManager  # noqa: E402
 from greenfield.managers import (  # noqa: E402
-    AnalyticsManager, EmployeeManager, ProjectManager, ReviewManager,
+    AnalyticsManager, EmployeeManager, ProjectManager, ReviewManager, UserManager,
 )
 
 # dashboards may show data up to 10 minutes old; saving anything in the app
@@ -45,6 +45,17 @@ def reviews() -> ReviewManager:
 
 def analytics() -> AnalyticsManager:
     return AnalyticsManager(get_db())
+
+
+def users() -> UserManager:
+    return UserManager(get_db())
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def has_accounts() -> bool:
+    """False until the first admin has been created (scripts/create_user.py)."""
+    manager = users()
+    return manager.table_exists() and manager.count() > 0
 
 
 def data_changed() -> None:
