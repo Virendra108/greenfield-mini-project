@@ -6,8 +6,10 @@ from greenfield.managers.employee_manager import EmployeeManager, job_change_rea
 from greenfield.managers.insights_manager import InsightsManager, ReviewFilter
 from greenfield.managers.project_manager import ProjectManager
 from greenfield.managers.review_manager import ReviewManager
+from greenfield.managers.user_manager import AuthenticationError, UserManager
 
 __all__ = [
-    "AnalyticsManager", "BaseManager", "BusinessRuleError", "EmployeeManager", "InsightsManager",
-    "NotFoundError", "ProjectManager", "ReviewFilter", "ReviewManager", "job_change_reason",
+    "AnalyticsManager", "AuthenticationError", "BaseManager", "BusinessRuleError", "EmployeeManager",
+    "InsightsManager", "NotFoundError", "ProjectManager", "ReviewFilter", "ReviewManager", "UserManager",
+    "job_change_reason",
 ]

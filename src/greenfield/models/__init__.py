@@ -11,9 +11,10 @@ from greenfield.models.employee import (
 )
 from greenfield.models.project import PROJECT_ROLES, PROJECT_STATUSES, Project
 from greenfield.models.review import REVIEW_CYCLES, PerformanceReview, cycle_for
+from greenfield.models.user import AppUser
 
 __all__ = [
     "BUSINESS_TRAVEL", "EDUCATION_LEVELS", "GENDERS", "JOB_FIELDS", "MARITAL_STATUSES",
     "PROJECT_ROLES", "PROJECT_STATUSES", "REVIEW_CYCLES",
-    "Employee", "Entity", "PerformanceReview", "Project", "ValidationError", "cycle_for",
+    "AppUser", "Employee", "Entity", "PerformanceReview", "Project", "ValidationError", "cycle_for",
 ]
