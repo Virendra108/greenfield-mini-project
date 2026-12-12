@@ -312,6 +312,23 @@ It opens at http://localhost:8501 and uses the same `.env` (or
 `.streamlit/secrets.toml`) as the scripts. If MySQL cannot be reached the app
 says so and stops. Pages only call the manager classes; no SQL lives in `app/`.
 
+**Sign-in and roles.** Everyone signs in first. Create the first administrator
+once with `python scripts/create_user.py --username admin --full-name "Your Name" --role admin`;
+after that, admins add people on **Admin → Users & roles**.
+
+| Role | Can use |
+|---|---|
+| Administrator | everything: dashboards, data entry including deletes, data quality & refresh, user accounts |
+| HR | dashboards and data entry (add and update employees, projects, reviews), no deletes |
+| Viewer | dashboards only (read-only) |
+
+The menu only shows the pages a role may use, and every page checks the role
+again, so typing a page address doesn't get around it. A role change or a
+deactivated account applies on the person's next click. Someone whose password
+was set by an admin must choose their own before anything else (**My account**).
+Sessions end after 30 minutes without activity; reloading the browser tab
+also signs you out.
+
 **Dashboards** (read from the warehouse `gf_dw`, cached for 10 minutes; any save
 in the app clears the cache)
 
@@ -333,7 +350,9 @@ every page, and red/amber/green is only used for risk and project health.
 | Employees | search and open an employee; edit details (SCD Type 1); record a transfer, promotion or pay rise (new SCD Type 2 version); record a leaver; see job history, warehouse versions, reviews and assignments; add a new hire |
 | Projects | browse, create, edit or delete projects; see the team; assign people (allocation can't go over 100%) and end assignments |
 | Reviews | add a review for an employee (project picked from their assignments), see the latest reviews, correct or delete one |
-| Data quality & refresh | run the 11 warehouse checks, refresh the warehouse after changes made directly in MySQL, clear cached results |
+| Data quality & refresh | run the 11 warehouse checks, refresh the warehouse after changes made directly in MySQL, clear cached results (admins) |
+| Users & roles | create accounts, change roles, deactivate people, reset passwords and unlock accounts (admins) |
+| My account | see your role and change your password (everyone) |
 
 Problems such as a missing field, an allocation over 100% or a duplicate email
 are shown as messages on the page, not as errors.
@@ -373,8 +392,9 @@ git push -u origin feature/<name>
 | 6 | `feature/entities`, `feature/managers` | ✅ |
 | 7 | `feature/insights-queries`, `feature/streamlit-data-entry` | ✅ |
 | 8 | `feature/streamlit-dashboard` | ✅ |
-| 9 | `feature/cloud-deployment` | planned |
-| 10 | `docs/final-documentation` | planned |
+| 9 | `feature/user-auth`, `feature/role-based-access` | ✅ |
+| 10 | `feature/cloud-deployment` | planned |
+| 11 | `docs/final-documentation` | planned |
 
 ## Dataset
 
