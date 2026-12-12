@@ -8,5 +8,9 @@ font = "sans serif"
 [server]
 headless = true
 
+[client]
+# hide the developer menu (Deploy, Rerun, ...) from people using the app
+toolbarMode = "viewer"
+
 [browser]
 gatherUsageStats = false
