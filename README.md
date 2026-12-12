@@ -39,15 +39,15 @@ employees, manage project allocations and reviews, track role/salary history
 | DB access | SQLAlchemy + PyMySQL |
 | Web app | Streamlit, Plotly |
 | Diagrams | draw.io (`docs/diagrams`) |
-| Hosting | Streamlit Community Cloud + hosted MySQL |
+| Hosting | Streamlit Community Cloud + Aiven for MySQL (free plans) |
 
 ## Project structure
 
 ```
-├── .streamlit/            Streamlit theme (secrets.toml stays local)
+├── .streamlit/            Streamlit theme + secrets.toml.example (secrets.toml stays local)
 ├── app/                   Streamlit entry point, pages and UI helpers
 ├── data/                  raw IBM CSV (tracked) + generated files (ignored)
-├── docs/                  ER diagram, dimensional model, data dictionary
+├── docs/                  ER diagram, dimensional model, data dictionary, deployment guide
 ├── scripts/               command-line entry points (generate, load, run SQL/ETL)
 ├── sql/
 │   ├── 00_setup_database.sql   creates the 3 schemas + app user
@@ -357,6 +357,22 @@ every page, and red/amber/green is only used for risk and project health.
 Problems such as a missing field, an allocation over 100% or a duplicate email
 are shown as messages on the page, not as errors.
 
+### 10. Deploy to the cloud
+
+The live app runs on **Streamlit Community Cloud** with the database on
+**Aiven for MySQL**. One script builds the whole database on a new server
+(schemas, tables, procedures, data, ETL, checks) and creates a limited login
+for the app:
+
+```powershell
+python scripts/setup_database.py --check
+python scripts/setup_database.py --app-user greenfield_app
+```
+
+The app reads its connection from Streamlit secrets (`DB_*` values and the CA
+certificate as `DB_SSL_CA_PEM`); see `.streamlit/secrets.toml.example`.
+Step-by-step instructions: [docs/deployment.md](docs/deployment.md).
+
 ## Git workflow
 
 - `main` only receives code through Pull Requests. Nobody commits to it directly.
@@ -393,7 +409,7 @@ git push -u origin feature/<name>
 | 7 | `feature/insights-queries`, `feature/streamlit-data-entry` | ✅ |
 | 8 | `feature/streamlit-dashboard` | ✅ |
 | 9 | `feature/user-auth`, `feature/role-based-access` | ✅ |
-| 10 | `feature/cloud-deployment` | planned |
+| 10 | `feature/cloud-deployment` | ✅ |
 | 11 | `docs/final-documentation` | planned |
 
 ## Dataset

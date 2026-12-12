@@ -33,7 +33,7 @@ def require_database() -> None:
     if not ok:
         st.error(
             "Can't connect to the database. Check that MySQL is running and that "
-            "`.env` has the right DB_HOST, DB_PORT, DB_USER and DB_PASSWORD.\n\n"
+            "`.env` (or the Streamlit secrets) has the right DB_HOST, DB_PORT, DB_USER and DB_PASSWORD.\n\n"
             f"Details: {detail}")
         st.stop()
 
