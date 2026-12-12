@@ -57,7 +57,8 @@ employees, manage project allocations and reviews, track role/salary history
 ├── src/greenfield/
 │   ├── config/            settings (.env / st.secrets)
 │   ├── database/          DatabaseManager singleton (pool of 4, transactions)
-│   ├── models/            Employee, Project, PerformanceReview entities + validation
+│   ├── auth/              password hashing, roles and permissions
+│   ├── models/            Employee, Project, PerformanceReview, AppUser entities + validation
 │   ├── managers/          data access layer (CRUD + analytics)
 │   ├── synthesis/         dataset scaling and SCD2 history generation
 │   ├── ingestion/         loaders into the staging schema
@@ -222,6 +223,7 @@ Workbench: execute files 04–10 once, then the same `CALL`s in the order above.
 | `sql/olap/08_sp_run_warehouse_etl.sql` | `sp_run_warehouse_etl`, `sp_reset_warehouse` | calls the loaders in FK order |
 | `sql/olap/09_sp_validate_warehouse.sql` | `sp_validate_warehouse` | `LEAD` gap/overlap check, reconciliation |
 | `sql/olap/10_analytics_views.sql` | 7 reporting views | `LAG` (YoY), `DENSE_RANK`, `RANK`, `NTILE`, `ROW_NUMBER` |
+| `sql/oltp/11_create_app_users.sql` | `app_users` (app logins) | `ENUM` role, `CHECK` with `REGEXP_LIKE`; never emptied by the OLTP reload |
 
 **How SCD Type 2 works here.** Each row in `gf_oltp.employee_role_history`
 is one job version. When an employee changes department, role, level or
@@ -241,7 +243,7 @@ The Streamlit app never writes SQL itself. It goes through three layers in
 |---|---|---|
 | `database/` | `DatabaseManager` | **Singleton** with one pool of **4** connections (`max_overflow=0`). `transaction()` commits on success and rolls back on any error. All values are bound as `:name` parameters (no SQL injection). MySQL errors become `DatabaseError` / `IntegrityViolation` / `DatabaseConnectionError`. |
 | `models/` | `Employee`, `Project`, `PerformanceReview` | Dataclass entities with `validate()` / `check()` (the same rules as the CHECK constraints, with readable messages) and calculated fields: `full_name`, `is_active`, `tenure_years()`, `high_performer` (rating ≥ 4 and score ≥ 75), `duration_days`. |
-| `managers/` | `EmployeeManager`, `ProjectManager`, `ReviewManager`, `AnalyticsManager`, `InsightsManager` | CRUD on OLTP plus the warehouse refresh that keeps `gf_dw` in step, and analytics queries that return DataFrames. `InsightsManager` holds the dashboard queries (department scorecard, hiring cohorts, project health, workload, career moves) and the filterable review explorer (`ReviewFilter`). User-facing problems come out as `ValidationError`, `NotFoundError` or `BusinessRuleError`. |
+| `managers/` | `EmployeeManager`, `ProjectManager`, `ReviewManager`, `AnalyticsManager`, `InsightsManager`, `UserManager` | CRUD on OLTP plus the warehouse refresh that keeps `gf_dw` in step, and analytics queries that return DataFrames. `UserManager` handles app accounts and sign-in. `InsightsManager` holds the dashboard queries (department scorecard, hiring cohorts, project health, workload, career moves) and the filterable review explorer (`ReviewFilter`). User-facing problems come out as `ValidationError`, `NotFoundError` or `BusinessRuleError`. |
 
 ```python
 from greenfield.managers import EmployeeManager, AnalyticsManager
@@ -272,6 +274,11 @@ Business rules the managers enforce:
   assignments are deactivated instead (`deactivate` also ends their open
   assignments).
 - **Review edits** rebuild that review's fact row.
+- **App accounts** (`UserManager`): passwords are stored only as salted
+  scrypt hashes; 5 wrong passwords lock the account for 15 minutes; there is
+  always at least one active admin, and nobody can change their own role.
+  The first admin is created from the command line:
+  `python scripts/create_user.py --username admin --full-name "Your Name" --role admin`
 
 Demo from the command line (read-only, or with `--scd2-demo`, which hires,
 transfers and then removes a demo employee):
@@ -288,7 +295,7 @@ python -m pytest
 
 Tests that use MySQL are skipped by default. The ETL tests empty the
 staging, OLTP and warehouse tables, while the manager tests only add and remove
-their own test rows. The insights and app-page tests only read. To run them as well (then reload your data with
+their own test rows. The insights and app-page tests only read, and the user tests add and remove their own `test.` accounts. To run them as well (then reload your data with
 `load_staging.py` + `run_etl.py`):
 
 ```powershell
