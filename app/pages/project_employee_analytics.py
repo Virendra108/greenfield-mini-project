@@ -4,7 +4,12 @@ import pandas as pd
 import streamlit as st
 
 from ui import charts, dashboard_data as data, services
+from ui.auth import require
 from ui.components import page_header, table_view
+
+from greenfield.auth import VIEW_DASHBOARDS
+
+require(VIEW_DASHBOARDS)
 
 page_header("Projects & employees",
             "Who is booked on what, who performs best, and how people moved between departments, "

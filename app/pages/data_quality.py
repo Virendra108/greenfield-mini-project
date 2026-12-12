@@ -3,7 +3,12 @@
 import streamlit as st
 
 from ui import services
+from ui.auth import require
 from ui.components import page_header, user_feedback
+
+from greenfield.auth import ADMIN_TOOLS
+
+require(ADMIN_TOOLS)
 
 page_header("Data quality & refresh",
             "Everything saved in the app reaches the warehouse immediately. Use this page to double-check "

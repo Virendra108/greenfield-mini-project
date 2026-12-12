@@ -3,9 +3,13 @@
 import streamlit as st
 
 from ui import charts, dashboard_data as data
+from ui.auth import require
 from ui.components import download_csv, page_header
 
+from greenfield.auth import VIEW_DASHBOARDS
 from greenfield.managers.insights_manager import GROUP_BY_OPTIONS
+
+require(VIEW_DASHBOARDS)
 
 page_header("Review explorer",
             "Filter all performance reviews by department, year, project, cycle, role and rating, "

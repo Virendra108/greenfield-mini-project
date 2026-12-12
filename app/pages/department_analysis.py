@@ -3,7 +3,12 @@
 import streamlit as st
 
 from ui import charts, dashboard_data as data
+from ui.auth import require
 from ui.components import page_header, table_view
+
+from greenfield.auth import VIEW_DASHBOARDS
+
+require(VIEW_DASHBOARDS)
 
 page_header("Department analysis",
             "How the departments compare on performance, satisfaction, attrition and risk.")

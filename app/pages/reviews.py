@@ -5,13 +5,19 @@ from datetime import date
 import streamlit as st
 
 from ui import services
+from ui.auth import allowed, require
 from ui.components import page_header, user_feedback
 
+from greenfield.auth import DELETE_DATA, EDIT_DATA
 from greenfield.models import REVIEW_CYCLES, PerformanceReview, cycle_for
+
+require(EDIT_DATA)
+can_delete = allowed(DELETE_DATA)
 
 page_header("Reviews", "Enter performance reviews. Each saved review goes straight into the warehouse fact table.")
 
-new, recent, edit = st.tabs(["New review", "Recent reviews", "Correct or delete"])
+new, recent, edit = st.tabs(["New review", "Recent reviews",
+                             "Correct or delete" if can_delete else "Correct a review"])
 
 with new:
     employee_id = st.number_input("Employee ID", min_value=0, step=1, value=0, key="review_employee")
@@ -98,8 +104,9 @@ with edit:
                         services.reviews().update(review.review_id, **changes)
                         services.data_changed()
 
-            with st.expander("Delete this review"):
-                if st.button("Delete review", key=f"delete_review_{review.review_id}"):
-                    with user_feedback(f"Review #{review.review_id} deleted", rerun=True):
-                        services.reviews().delete(review.review_id)
-                        services.data_changed()
+            if can_delete:
+                with st.expander("Delete this review"):
+                    if st.button("Delete review", key=f"delete_review_{review.review_id}"):
+                        with user_feedback(f"Review #{review.review_id} deleted", rerun=True):
+                            services.reviews().delete(review.review_id)
+                            services.data_changed()
