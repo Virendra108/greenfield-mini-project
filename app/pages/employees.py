@@ -6,9 +6,14 @@ import pandas as pd
 import streamlit as st
 
 from ui import services
+from ui.auth import allowed, require
 from ui.components import page_header, user_feedback
 
+from greenfield.auth import DELETE_DATA, EDIT_DATA
 from greenfield.models import BUSINESS_TRAVEL, EDUCATION_LEVELS, GENDERS, MARITAL_STATUSES, Employee
+
+require(EDIT_DATA)
+can_delete = allowed(DELETE_DATA)
 
 page_header("Employees", "Find people, update their details, record job changes and leavers, or add a new hire.")
 
@@ -133,13 +138,14 @@ def show_employee(employee_id: int) -> None:
                         services.employees().deactivate(employee_id, exit_on)
                         services.data_changed()
 
-        with st.expander("Delete a record entered by mistake"):
-            st.caption("Only possible for employees without reviews or project assignments.")
-            if st.button("Delete employee", key=f"delete_{employee_id}"):
-                with user_feedback(f"Employee #{employee_id} deleted", rerun=True):
-                    services.employees().delete(employee_id)
-                    services.data_changed()
-                    st.session_state.pop("open_employee", None)
+        if can_delete:
+            with st.expander("Delete a record entered by mistake"):
+                st.caption("Only possible for employees without reviews or project assignments.")
+                if st.button("Delete employee", key=f"delete_{employee_id}"):
+                    with user_feedback(f"Employee #{employee_id} deleted", rerun=True):
+                        services.employees().delete(employee_id)
+                        services.data_changed()
+                        st.session_state.pop("open_employee", None)
 
     with history:
         manager = services.employees()

@@ -3,7 +3,12 @@
 import streamlit as st
 
 from ui import charts, dashboard_data as data
+from ui.auth import require
 from ui.components import compact_number, page_header, table_view
+
+from greenfield.auth import VIEW_DASHBOARDS
+
+require(VIEW_DASHBOARDS)
 
 page_header("Executive overview",
             "Workforce performance, attrition and project health in one place. "

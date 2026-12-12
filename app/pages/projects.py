@@ -6,9 +6,14 @@ import pandas as pd
 import streamlit as st
 
 from ui import services
+from ui.auth import allowed, require
 from ui.components import page_header, user_feedback
 
+from greenfield.auth import DELETE_DATA, EDIT_DATA
 from greenfield.models import PROJECT_ROLES, PROJECT_STATUSES, Project
+
+require(EDIT_DATA)
+can_delete = allowed(DELETE_DATA)
 
 page_header("Projects", "Keep projects up to date and decide who works on what (never more than 100% per person).")
 
@@ -49,13 +54,14 @@ def show_project(project_id: int) -> None:
                     services.projects().update(project_id, **changes)
                     services.data_changed()
 
-        with st.expander("Delete a project created by mistake"):
-            st.caption("Only possible while nobody is assigned and it has no reviews.")
-            if st.button("Delete project", key=f"delete_project_{project_id}"):
-                with user_feedback(f"Project #{project_id} deleted", rerun=True):
-                    services.projects().delete(project_id)
-                    services.data_changed()
-                    st.session_state.pop("open_project", None)
+        if can_delete:
+            with st.expander("Delete a project created by mistake"):
+                st.caption("Only possible while nobody is assigned and it has no reviews.")
+                if st.button("Delete project", key=f"delete_project_{project_id}"):
+                    with user_feedback(f"Project #{project_id} deleted", rerun=True):
+                        services.projects().delete(project_id)
+                        services.data_changed()
+                        st.session_state.pop("open_project", None)
 
     with team:
         current_only = st.toggle("Current team only", True, key=f"current_{project_id}")

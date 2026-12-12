@@ -3,7 +3,12 @@
 import streamlit as st
 
 from ui import charts, dashboard_data as data
+from ui.auth import require
 from ui.components import download_csv, page_header, table_view
+
+from greenfield.auth import VIEW_DASHBOARDS
+
+require(VIEW_DASHBOARDS)
 
 page_header("Workforce insights",
             "Attrition risk of the people still here, and how each hiring cohort has developed.")
