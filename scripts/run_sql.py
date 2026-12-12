@@ -1,7 +1,7 @@
 """Run .sql files against MySQL without opening Workbench.
 
 Usage (from the project root):
-    python scripts/run_sql.py --install                      # all procedures + views (04-10)
+    python scripts/run_sql.py --install                      # procedures, views, app_users (04-11)
     python scripts/run_sql.py sql/olap/10_analytics_views.sql
     python scripts/run_sql.py sql/oltp/02_create_oltp.sql --allow-drop
 
@@ -28,7 +28,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run SQL scripts against the Greenfield MySQL schemas.")
     parser.add_argument("files", nargs="*", type=Path, help="SQL files to run, in order")
     parser.add_argument("--install", action="store_true",
-                        help="install every stored procedure and view (sql 04-10)")
+                        help="install every stored procedure and view, and the app_users table (sql 04-11)")
     parser.add_argument("--allow-drop", action="store_true",
                         help="allow scripts that DROP or TRUNCATE tables")
     return parser.parse_args()

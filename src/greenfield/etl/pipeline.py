@@ -12,7 +12,7 @@ from greenfield.utils.logger import get_logger
 
 log = get_logger(__name__)
 
-# procedure and view scripts, in the order they must be installed.
+# procedure, view and app_users scripts, in the order they must be installed.
 # None of them drop tables, so installing again is always safe.
 PROCEDURE_SCRIPTS = (
     "sql/oltp/04_sp_load_oltp_from_staging.sql",
@@ -22,6 +22,7 @@ PROCEDURE_SCRIPTS = (
     "sql/olap/08_sp_run_warehouse_etl.sql",
     "sql/olap/09_sp_validate_warehouse.sql",
     "sql/olap/10_analytics_views.sql",
+    "sql/oltp/11_create_app_users.sql",
 )
 
 

@@ -82,7 +82,7 @@ class SqlScriptRunner:
 
     @staticmethod
     def is_destructive(sql_text: str) -> bool:
-        """True if the script itself drops or empties tables (01-03 do, 04-10 don't).
+        """True if the script itself drops or empties tables (01-03 do, 04-11 don't).
 
         Only top-level statements count: the TRUNCATEs inside the body of
         sp_load_oltp_from_staging run when the procedure is CALLed, not when
